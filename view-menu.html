@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="home.png" type="image">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>View Menu Items | REVA Food Corner</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body{
+    min-height:100vh;
+    background: linear-gradient(135deg,#020617,#0f172a);
+    font-family:'Segoe UI',sans-serif;
+    color:#f1f5f9;
+}
+.card{
+    background: rgba(15,23,42,0.9);
+    border-radius:22px;
+    box-shadow:0 25px 60px rgba(0,0,0,0.6);
+    padding:35px 30px;
+}
+.page-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:25px;
+}
+.page-header h3{
+    color:#22d3ee;
+    font-weight:700;
+}
+.btn-back{
+    background:transparent;
+    border:2px solid #22d3ee;
+    color:#22d3ee;
+    border-radius:25px;
+    font-weight:600;
+    padding:6px 18px;
+}
+.table{
+    color:#f1f5f9;
+}
+.table thead{
+    background:#1e293b;
+    color:#22d3ee;
+}
+.price{
+    font-weight:700;
+    color:#22d3ee;
+}
+.btn-custom{
+    background:#22d3ee;
+    color:#020617;
+    border-radius:20px;
+    font-weight:600;
+}
+.form-check-input{
+    cursor:pointer;
+    width:42px;
+    height:22px;
+}
+.form-check-input:checked{
+    background-color:#22d3ee;
+    border-color:#22d3ee;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container my-5">
+<div class="card">
+
+<div class="page-header">
+    <h3><i class="bi bi-list-ul"></i> Menu Items</h3>
+    <a href="dashboard.html" class="btn btn-back">⬅ Back</a>
+</div>
+
+<div class="table-responsive">
+<table class="table align-middle">
+<thead>
+<tr>
+    <th>Menu</th>
+    <th>Description</th>
+    <th>Price</th>
+    <th>Category</th>
+    <th>Status</th>
+    <th style="width:220px;">Actions</th>
+</tr>
+</thead>
+<tbody id="menuTable"></tbody>
+</table>
+</div>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const supabase1 = supabase.createClient(
+  "https://ioxvbpthqdbodzrzoobk.supabase.co",
+  "sb_publishable_N7JaJC0pBOqyl7cqHh8TYw_9YixTH1u"
+);
+
+let SOUTH_INDIAN_CID = null;
+let categories = {};
+let southIndianPrices = {};
+
+/* LOAD SOUTH INDIAN CID */
+async function loadSouthIndianCID(){
+  const { data, error } = await supabase1
+    .from("catagories")
+    .select("cid")
+    .eq("cname","South Indian")
+    .single();
+
+  if(error){
+    alert("South Indian category not found");
+    return;
+  }
+  SOUTH_INDIAN_CID = Number(data.cid);
+}
+
+/* LOAD CATEGORIES */
+async function loadCategories(){
+  const {data} = await supabase1.from("catagories").select("*");
+  data.forEach(c => categories[c.cid] = c.cname);
+}
+
+/* LOAD SOUTH INDIAN PRICES */
+async function loadSouthIndianPrices(){
+  const {data} = await supabase1.from("south_indian_price").select("*");
+  data.forEach(p => southIndianPrices[p.menu_id] = p);
+}
+
+/* LOAD MENU */
+async function loadMenu(){
+  const {data,error} = await supabase1
+    .from("menu")
+    .select("mid,name,price,description,cid,enabled")
+    .order("cid");
+
+  const tbody = document.getElementById("menuTable");
+  tbody.innerHTML = "";
+
+  if(error || !data.length){
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="text-center text-muted">No menu items found</td>
+      </tr>`;
+    return;
+  }
+
+  data.forEach(item => {
+
+    let priceHTML = "";
+
+    if(item.cid === SOUTH_INDIAN_CID){
+      const p = southIndianPrices[item.mid];
+      priceHTML = p
+        ? `Oil ₹${p.price_oil}<br>Butter ₹${p.price_butter}`
+        : `<span class="text-warning">Not set</span>`;
+    } else {
+      priceHTML = `₹${item.price ?? "—"}`;
+    }
+
+    tbody.innerHTML += `
+    <tr style="opacity:${item.enabled ? "1" : "0.4"}">
+      <td>${item.name}</td>
+      <td>${item.description || "—"}</td>
+      <td class="price">${priceHTML}</td>
+      <td>${categories[item.cid] || "Unknown"}</td>
+
+      <td>
+        <div class="form-check form-switch">
+          <input class="form-check-input"
+                 type="checkbox"
+                 ${item.enabled ? "checked" : ""}
+                 onchange="toggleMenu(${item.mid}, this.checked)">
+        </div>
+      </td>
+
+      <td>
+        <a href="edit-menu.html?mid=${item.mid}"
+           class="btn btn-custom btn-sm me-1">Update</a>
+        <button class="btn btn-danger btn-sm"
+           onclick="deleteMenu(${item.mid})">Delete</button>
+      </td>
+    </tr>`;
+  });
+}
+
+/* TOGGLE ENABLE / DISABLE */
+window.toggleMenu = async (mid, status) => {
+  await supabase1
+    .from("menu")
+    .update({ enabled: status })
+    .eq("mid", mid);
+
+  loadMenu();
+};
+
+/* DELETE MENU */
+window.deleteMenu = async (mid) => {
+  if(!confirm("Delete this menu item?")) return;
+
+  await supabase1.from("south_indian_price").delete().eq("menu_id", mid);
+  await supabase1.from("menu").delete().eq("mid", mid);
+
+  loadMenu();
+};
+
+/* INIT */
+(async ()=>{
+  await loadSouthIndianCID();
+  await loadCategories();
+  await loadSouthIndianPrices();
+  await loadMenu();
+})();
+</script>
+
+</body>
+</html>
