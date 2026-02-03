@@ -5,14 +5,11 @@
 <meta charset="UTF-8">
 <title>REVA TASTY FOOD & JUICY DRINKS - Menu</title>
 
-<!-- VIEWPORT LOCK -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<!-- Bootstrap -->
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
 <style>
-/* ===== ROOT ===== */
 :root{
     --dark:#121212;
     --soft-dark:#1f1f1f;
@@ -20,15 +17,12 @@
     --bg-light:#f5f6f7;
 }
 
-/* ===== GLOBAL ===== */
-*{ box-sizing:border-box; }
 body{
     margin:0;
     background:var(--bg-light);
     font-family:'Segoe UI',sans-serif;
 }
 
-/* ===== HEADER ===== */
 header{
     background:linear-gradient(90deg,var(--dark),var(--soft-dark));
     color:#fff;
@@ -36,7 +30,6 @@ header{
     text-align:center;
 }
 
-/* BACK BUTTON */
 .btn-back{
     display:inline-block;
     margin-top:10px;
@@ -46,20 +39,19 @@ header{
     color:var(--accent);
     padding:6px 18px;
     text-decoration:none;
-    transition:.3s;
 }
 .btn-back:hover{
     background:var(--accent);
     color:#fff;
 }
 
-/* ===== CATEGORY BUTTONS ===== */
 .category-btns{
     display:flex;
     flex-wrap:wrap;
     justify-content:center;
     gap:8px;
 }
+
 .category-btns button{
     border-radius:30px;
     padding:8px 22px;
@@ -67,14 +59,13 @@ header{
     background:#fff;
     border:1.5px solid var(--accent);
     color:var(--accent);
-    white-space:nowrap;
 }
+
 .category-btns button:hover{
     background:var(--accent);
     color:#fff;
 }
 
-/* ===== MENU CARD ===== */
 .card{
     border-radius:18px;
     border:none;
@@ -83,29 +74,15 @@ header{
     height:100%;
 }
 
-/* TEXT */
 .menu-desc{
     font-size:14px;
     color:#6c757d;
 }
+
 .price{
     color:var(--accent);
     font-weight:700;
     font-size:17px;
-}
-
-/* ===== MOBILE & TABLET LOCK ===== */
-@media (max-width:768px){
-    header h3{
-        font-size:18px;
-    }
-    .category-btns button{
-        padding:7px 18px;
-        font-size:14px;
-    }
-    .card h5{
-        font-size:16px;
-    }
 }
 </style>
 </head>
@@ -123,65 +100,89 @@ header{
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <script>
-/* SUPABASE */
 const supabase1 = supabase.createClient(
   "https://ioxvbpthqdbodzrzoobk.supabase.co",
   "sb_publishable_N7JaJC0pBOqyl7cqHh8TYw_9YixTH1u"
 );
 
-const SOUTH_INDIAN_CID = 8;
+let SOUTH_INDIAN_CID = null;
+
 let menuData = [];
 let southIndianPrice = [];
 
-/* LOAD CATEGORIES */
+/* ================= LOAD MENU ================= */
+async function loadMenu(){
+    const { data, error } = await supabase1
+        .from("menu")
+        .select("mid, name, description, price, cid")
+        .eq("enabled", true);
+
+    if(error){
+        console.error(error);
+        return;
+    }
+    menuData = data || [];
+}
+
+/* ================= LOAD SOUTH INDIAN PRICE ================= */
+async function loadSouthIndianPrice(){
+    const { data, error } = await supabase1
+        .from("south_indian_price")
+        .select("menu_id, price_oil, price_butter");
+
+    if(error){
+        console.error(error);
+        return;
+    }
+    southIndianPrice = data || [];
+}
+
+/* ================= LOAD CATEGORIES ================= */
 async function loadCategories(){
-    const { data } = await supabase1
+    const { data, error } = await supabase1
         .from("catagories")
         .select("cid, cname")
         .eq("enabled", true)
         .order("cid");
 
+    if(error){
+        console.error(error);
+        return;
+    }
+
     const tabs = document.getElementById("categoryTabs");
     tabs.innerHTML = "";
 
     data.forEach(c=>{
-        tabs.innerHTML += `<button onclick="loadCategory(${c.cid})">${c.cname}</button>`;
+        // Detect South Indian dynamically by name
+        if (c.cname.toLowerCase().includes("south")) {
+            SOUTH_INDIAN_CID = Number(c.cid);
+        }
+
+        tabs.innerHTML += `
+            <button onclick="loadCategory(${c.cid})">${c.cname}</button>
+        `;
     });
 
+    // default load first category
     if(data.length) loadCategory(data[0].cid);
 }
 
-/* LOAD MENU */
-async function loadMenu(){
-    const { data } = await supabase1
-        .from("menu")
-        .select("mid, name, description, price, cid")
-        .eq("enabled", true);
-
-    menuData = data || [];
-}
-
-/* LOAD SOUTH INDIAN PRICES */
-async function loadSouthIndianPrice(){
-    const { data } = await supabase1
-        .from("south_indian_price")
-        .select("menu_id, price_oil, price_butter");
-
-    southIndianPrice = data || [];
-}
-
-/* CATEGORY CLICK */
+/* ================= CATEGORY CLICK ================= */
 function loadCategory(cid){
-    if(cid === SOUTH_INDIAN_CID){
+    cid = Number(cid);
+
+    if(SOUTH_INDIAN_CID !== null && cid === SOUTH_INDIAN_CID){
         renderSouthIndianMenu();
-    }else{
-        renderNormalMenu(menuData.filter(i=>i.cid===cid));
+    } else {
+        renderNormalMenu(
+            menuData.filter(i => Number(i.cid) === cid)
+        );
     }
 }
 
-/* NORMAL MENU */
+/* ================= NORMAL MENU ================= */
 function renderNormalMenu(items){
     const menu = document.getElementById("menuSection");
     menu.innerHTML = "";
@@ -191,52 +192,53 @@ function renderNormalMenu(items){
         return;
     }
 
-    items.forEach(i=>{
-        menu.innerHTML += `
-        <div class="col-md-4">
-            <div class="card p-3">
-                <h5>${i.name}</h5>
-                ${i.description ? `<div class="menu-desc">${i.description}</div>` : ""}
-                <div class="price mt-2">₹${i.price}</div>
-            </div>
-        </div>`;
-    });
-}
-
-/* SOUTH INDIAN MENU */
-function renderSouthIndianMenu(){
-    const menu = document.getElementById("menuSection");
-    menu.innerHTML = "";
-
-    const items = menuData.filter(i=>i.cid===SOUTH_INDIAN_CID);
-    let visible=false;
-
     items.forEach(item=>{
-        const p = southIndianPrice.find(x=>x.menu_id===item.mid);
-        if(!p) return;
-
-        visible=true;
         menu.innerHTML += `
         <div class="col-md-4">
             <div class="card p-3">
                 <h5>${item.name}</h5>
                 ${item.description ? `<div class="menu-desc">${item.description}</div>` : ""}
-                <div class="price mt-2">Oil: ₹${p.price_oil}</div>
-                <div class="price">Butter: ₹${p.price_butter}</div>
+                <div class="price mt-2">₹${item.price ?? "N/A"}</div>
+            </div>
+        </div>`;
+    });
+}
+
+/* ================= SOUTH INDIAN MENU ================= */
+function renderSouthIndianMenu(){
+    const menu = document.getElementById("menuSection");
+    menu.innerHTML = "";
+
+    const items = menuData.filter(i => Number(i.cid) === SOUTH_INDIAN_CID);
+    let found = false;
+
+    items.forEach(item=>{
+        const p = southIndianPrice.find(x => Number(x.menu_id) === Number(item.mid));
+        if(!p) return;
+
+        found = true;
+
+        menu.innerHTML += `
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>${item.name}</h5>
+                ${item.description ? `<div class="menu-desc">${item.description}</div>` : ""}
+                <div class="price mt-2">Oil: ₹${p.price_oil ?? "N/A"}</div>
+                <div class="price">Butter: ₹${p.price_butter ?? "N/A"}</div>
             </div>
         </div>`;
     });
 
-    if(!visible){
+    if(!found){
         menu.innerHTML = `<p class="text-center text-muted">No items available</p>`;
     }
 }
 
-/* INIT */
-(async()=>{
-    await loadCategories();
-    await loadMenu();
+/* ================= INIT ================= */
+(async ()=>{
     await loadSouthIndianPrice();
+    await loadMenu();
+    await loadCategories();
 })();
 </script>
 
